@@ -1,0 +1,45 @@
+# 自写 Spotify 模块（修正版）
+# 改了什么：app2smile 原版的 spotify.headers.request 脚本匹配规则是 match: .*
+# 也就是所有请求都会先跑一遍这个脚本，它内部再判断是不是 Spotify 的请求。
+# 跑到 YouTube 视频连接上时就会报错 "error reading a body from connection"。
+# 这个修正版把匹配收窄到 Spotify 的 customize 接口，脚本只在 Spotify 请求上跑，
+# 不会再跑到 YouTube 流量上去。其他两个脚本的匹配本来就是窄的，原样保留。
+#
+# 功能（和原版一样）：1. 去播放广告 2. 歌手/专辑列表正常展示 3. 去随机播放
+# 脚本沿用 app2smile 的公开脚本（尤其是 protobuf 那个，自己重写不现实），
+# 只修模块定义里的匹配规则。
+
+name: Spotify(自写修正版)
+
+description: 修正版：脚本只在 Spotify 请求上跑，不会跑到 YouTube 流量上
+
+mitm:
+  hostnames:
+    includes:
+    - spclient.wg.spotify.com
+    - '*spclient.spotify.com'
+    excludes: []
+
+scriptings:
+- http_request:
+    name: spotify.headers.request
+    match: ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$
+    script_url: https://egern.pages.dev/scripts/app2smile/rules/module/spotify.headers.request.js
+    body_required: false
+    env:
+      match0: ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/user-customization-service\/v1\/customize$
+- http_request:
+    name: spotify-json
+    script_url: https://egern.pages.dev/scripts/app2smile/rules/js/spotify-json.js
+    match: ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(artistview\/v1\/artist|album-entity-view\/v2\/album)\/
+    body_required: false
+- http_response:
+    name: spotify-proto
+    script_url: https://egern.pages.dev/scripts/app2smile/rules/js/spotify-proto.js
+    match: ^https:\/\/(spclient\.wg\.spotify\.com|.*-spclient\.spotify\.com(:443)?)\/(bootstrap\/v1\/bootstrap|user-customization-service\/v1\/customize)$
+    update_interval: 0
+    body_required: true
+    binary_body: true
+    max_size: 16777216
+
+author: 'Aime 自写修正版（脚本来自 app2smile）'
