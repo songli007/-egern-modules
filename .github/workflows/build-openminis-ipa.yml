@@ -78,7 +78,7 @@ jobs:
                   case .high: .high
                   case .highest: ToolbarItemVisibilityPriority(higherThan: .high)
                   }
-              }""", """"),
+              }""", ''),
           (
           """        if #available(iOS 27.0, *) {
                       self.visibilityPriority(priority.system)
@@ -93,7 +93,7 @@ jobs:
                               (probe: ProbeView, _: UITraitCollection) in
                               probe.report()
                           }
-                      }""", """"),
+                      }""", ''),
           (
           """            var vertical = false
                       if #available(iOS 27.1, *) {
@@ -107,13 +107,13 @@ jobs:
           """        return false""")])
 
           sub('Views/Chat/AIChatView/Toolbar/ChatToolbarHost.swift', [(
-          "            if #available(iOS 27.0, *) { item.visibilityPriority = .high }", """"),
+          "            if #available(iOS 27.0, *) { item.visibilityPriority = .high }", ''),
           (
           """            if #available(iOS 27.0, *) {
                           searchItem.visibilityPriority = .high
                           shareItem.visibilityPriority = .standard
                           item.visibilityPriority = UIBarButtonItemVisibilityPriority(higherThan: .high)
-                      }""", """"),
+                      }""", ''),
           (
           """            var vertical = false
                       if #available(iOS 27.1, *) {
@@ -126,7 +126,7 @@ jobs:
                           [weak coordinator] (anchor: AnchorView, _: UITraitCollection) in
                           coordinator?.refreshVerticalBar(from: anchor)
                       }
-                  }""", """")])
+                  }""", '')])
           print('all patched')
           PYEOF
       - name: 'Deps 1/5 LAME'
