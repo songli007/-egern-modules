@@ -38,6 +38,97 @@ jobs:
           cd upstream
           git log -1 --oneline
           cp src/ios/Configs/ProviderCustomization.xcconfig.example src/ios/Configs/ProviderCustomization.xcconfig
+      - name: Stub iOS 27-only APIs (runner SDK is 26.5)
+        run: |
+          python3 - upstream/src/ios <<'PYEOF'
+          import pathlib, re, sys
+          root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'upstream/src/ios')
+          def sub(rel, pairs):
+              p = root / rel
+              s = p.read_text()
+              for old, new in pairs:
+                  assert old in s, f'{rel}: pattern not found: {old[:60]}'
+                  s = s.replace(old, new)
+              p.write_text(s)
+              print('patched', rel)
+
+          sub('Views/Chat/AIChatView/Floating/FloatingWindowChrome.swift', [(
+          """    private func folds(_ proxy: GeometryProxy) -> [CGRect] {
+                  guard #available(iOS 27.1, *) else { return [] }
+                  let width = proxy.size.width
+                  return proxy.reservedRegions(kind: .division).filter(\\.isActive).map(\\.frame).map { f in
+                      direction == .rightToLeft ? CGRect(x: width - f.maxX, y: f.minY, width: f.width, height: f.height) : f
+                  }
+              }""",
+          """    private func folds(_ proxy: GeometryProxy) -> [CGRect] { [] }""")])
+
+          sub('Views/ContentView/Support/FoldAvoidance.swift', [(
+          """        guard #available(iOS 27.1, *) else { return .zero }
+                  let own = CGRect(origin: .zero, size: proxy.size)
+                  let folds = proxy.reservedRegions(kind: .division).filter(\\.isActive).map(\\.frame)
+                  return clearance(of: own, from: folds, maxShift: maxShift)""",
+          """        return .zero""")])
+
+          sub('Views/ContentView/Support/ToolbarVisibilityPriority.swift', [(
+          """    @available(iOS 27.0, *)
+              fileprivate var system: ToolbarItemVisibilityPriority {
+                  switch self {
+                  case .low: .low
+                  case .standard: .automatic
+                  case .high: .high
+                  case .highest: ToolbarItemVisibilityPriority(higherThan: .high)
+                  }
+              }""", """"),
+          (
+          """        if #available(iOS 27.0, *) {
+                      self.visibilityPriority(priority.system)
+                  } else {
+                      self
+                  }""",
+          """        self""")])
+
+          sub('Views/ContentView/Support/VerticalBarProbe.swift', [(
+          """            if #available(iOS 27.1, *) {
+                          registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) {
+                              (probe: ProbeView, _: UITraitCollection) in
+                              probe.report()
+                          }
+                      }""", """"),
+          (
+          """            var vertical = false
+                      if #available(iOS 27.1, *) {
+                          vertical = traitCollection.verticalBarEdge != .unspecified
+                      }""",
+          """            let vertical = false"""),
+          (
+          """        guard #available(iOS 27.1, *), let scene = SceneMetrics.activeWindowScene() else { return false }
+                  let traits = scene.keyWindow?.traitCollection ?? scene.traitCollection
+                  return traits.verticalBarEdge != .unspecified""",
+          """        return false""")])
+
+          sub('Views/Chat/AIChatView/Toolbar/ChatToolbarHost.swift', [(
+          "            if #available(iOS 27.0, *) { item.visibilityPriority = .high }", """"),
+          (
+          """            if #available(iOS 27.0, *) {
+                          searchItem.visibilityPriority = .high
+                          shareItem.visibilityPriority = .standard
+                          item.visibilityPriority = UIBarButtonItemVisibilityPriority(higherThan: .high)
+                      }""", """"),
+          (
+          """            var vertical = false
+                      if #available(iOS 27.1, *) {
+                          vertical = view.traitCollection.verticalBarEdge != .unspecified
+                      }""",
+          """            let vertical = false"""),
+          (
+          """        if #available(iOS 27.1, *) {
+                      view.registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) {
+                          [weak coordinator] (anchor: AnchorView, _: UITraitCollection) in
+                          coordinator?.refreshVerticalBar(from: anchor)
+                      }
+                  }""", """")])
+          print('all patched')
+          PYEOF
       - name: 'Deps 1/5 LAME'
         working-directory: upstream
         run: |
