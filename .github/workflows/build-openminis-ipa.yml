@@ -20,7 +20,7 @@ jobs:
           xcodebuild -showsdks | grep -i iphoneos || true
       - name: Install build tools
         run: |
-          brew install ninja llvm libarchive pkg-config meson go
+          brew install ninja llvm lld libarchive pkg-config meson go
           go version
           xcodebuild -downloadComponent MetalToolchain || true
           xcrun -sdk iphoneos metal --version || true
