@@ -136,33 +136,8 @@ jobs:
           cat upstream/src/ios/Minis.entitlements
       - name: Patch App Group fallback
         run: |
-          python3 - upstream <<'PYEOF'
-          import pathlib, sys
-          root = pathlib.Path(sys.argv[1])
-          p = root / 'src/ios/Shared/Platform/AppDirectories.swift'
-          s = p.read_text()
-          old = """        #if os(iOS)
-          FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)
-          #else"""
-          new = """        #if os(iOS)
-          if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) {
-              return url
-          }
-          let url = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
-              .appendingPathComponent('AppGroupFallback', isDirectory: true)
-          try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-          return url
-          #else"""
-          assert old in s
-          p.write_text(s.replace(old, new)); print('patched', p)
-          p = root / 'src/ios/MinisApp.swift'
-          s = p.read_text()
-          old = '        let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app")!'
-          new = '        guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: "group.com.openminis.app") else { return }'
-          assert old in s
-          p.write_text(s.replace(old, new)); print('patched', p)
-          print('all patched')
-          PYEOF
+          python3 -c "import pathlib; p=pathlib.Path('upstream/src/ios/Shared/Platform/AppDirectories.swift'); s=p.read_text(); old='FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID)'; assert old in s; s=s.replace(old, 'FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]'); p.write_text(s); print('patched AppDirectories')"
+          python3 -c "import pathlib; p=pathlib.Path('upstream/src/ios/MinisApp.swift'); s=p.read_text(); old='let container = fm.containerURL(forSecurityApplicationGroupIdentifier: \"group.com.openminis.app\")!'; assert old in s; s=s.replace(old, 'guard let container = fm.containerURL(forSecurityApplicationGroupIdentifier: \"group.com.openminis.app\") else { return }'); p.write_text(s); print('patched MinisApp')"
       - name: 'Deps 1/5 LAME'
         working-directory: upstream
         run: |
